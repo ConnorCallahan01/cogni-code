@@ -32,6 +32,7 @@ It is a persistent, inspectable memory system for Claude Code, Codex CLI, OpenCo
 - [Tool reference](#tool-reference)
 - [Slash commands](#slash-commands)
 - [Where memory lives](#where-memory-lives)
+- [Using one memory on several machines](#using-one-memory-on-several-machines)
 - [Project structure](#project-structure)
 - [Read next](#read-next)
 
@@ -366,6 +367,41 @@ Everything is plain text on your filesystem. No database, no hidden vector store
 ```
 
 Your memory is just files. Open them, grep them, edit them, back them up. Git tracks every change.
+
+---
+
+## Using one memory on several machines
+
+If you work on more than one machine (a laptop and a desktop, or a laptop and an always-on box that keeps agents running while the laptop is closed), `cogni-code sync` shares one graph between them over git.
+
+- **One machine is the home.** It runs the background pipeline and is the only machine that commits to the graph's branch.
+- **Every other machine is a satellite.** Its sessions read a synced copy of the graph. Their captures, and anything they `remember`, go to the home on a temporary `inbox/<machine>` branch. The home turns captures into queued scribe jobs, applies and commits `remember` right away, then deletes the inbox branch.
+- **Each home run also commits the context sessions are injected with**: handoffs, MAP, indexes, the mental model, and new nodes. Satellites see them within a sync interval instead of waiting for the next pipeline commit. Edits to existing nodes are left to the pipeline, and nothing is committed while a pipeline job is running.
+
+Because only the home commits, the copies never diverge, they only lag. The home never rebases, merges or force-pushes. If the remote branch has commits the home doesn't, it stops and reports it.
+
+**Set up.** The graph repo needs a remote that only you can read: a bare repository on one of your machines over SSH, or a private repository.
+
+```bash
+# On the home: add the remote to the graph repo, then
+git -C ~/.graph-memory remote add origin <url>
+cogni-code sync init --role home --remote-is-private
+cogni-code sync run
+cogni-code sync install-agent        # runs `sync run` every 5 minutes (launchd or systemd)
+
+# On each satellite: start from a clone of the same remote
+git clone <url> ~/.graph-memory
+cogni-code sync init --role satellite --remote-is-private
+cogni-code sync install-agent
+```
+
+`cogni-code sync status` shows the role, the last run and any error, and `graph_memory status` includes the same block with a warning when sync is failing or stale.
+
+**What a satellite can't do.** `remember` is queued for the home (recall shows it after the next sync on both machines). `revert`, `consolidate`, `compress` and `resurface` run only on the home.
+
+**Remote safety.** Memory holds what your sessions said about people, work and decisions. Sync refuses to push to a public GitHub, GitLab or Bitbucket repository, and there is no setting to allow it. For a remote whose visibility can't be checked (a bare repository over SSH, a local path, a self-hosted forge), you have to state that it is private with `--remote-is-private`.
+
+**Where it runs.** Sync runs on the host from the CLI or the agent, never inside the daemon container, so the pipeline's workers never hold credentials for the remote.
 
 ---
 

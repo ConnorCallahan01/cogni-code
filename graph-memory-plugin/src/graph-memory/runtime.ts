@@ -30,16 +30,39 @@ export interface DockerRuntimeConfig {
   repoMounts: RepoMountConfig[];
 }
 
+/**
+ * Multi-device sync for this machine (see sync.ts). Lives here, in the git-ignored,
+ * per-machine runtime config, because the role differs per machine; the daemon
+ * container only ever sees this file read-only.
+ */
+export interface SyncRuntimeConfig {
+  enabled: boolean;
+  role: "home" | "satellite";
+  /** git remote *name* in the graph repo (its URL stays in .git/config) */
+  remote: string;
+  /** names this machine's inbox branch: inbox/<machineId> */
+  machineId: string;
+  /** required for remotes whose visibility can't be queried (bare repo over SSH, local path, self-hosted) */
+  remoteIsPrivate: boolean;
+}
+
 export interface GraphMemoryRuntimeConfig {
   mode: GraphMemoryRuntimeMode;
   createdAt: string;
   updatedAt: string;
   graphRoot: string;
   docker: DockerRuntimeConfig;
+  sync?: SyncRuntimeConfig;
 }
 
-export type RuntimeConfigPatch = Omit<Partial<GraphMemoryRuntimeConfig>, "docker"> & {
+export type RuntimeConfigPatch = Omit<Partial<GraphMemoryRuntimeConfig>, "docker" | "sync"> & {
   docker?: Partial<DockerRuntimeConfig>;
+  sync?: Partial<SyncRuntimeConfig>;
+};
+
+const SYNC_FIELD_SHAPES: Record<string, RegExp> = {
+  remote: /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/,
+  machineId: /^[a-z0-9][a-z0-9-]{0,39}$/,
 };
 
 interface CommandResult {
@@ -119,6 +142,17 @@ export function invalidRuntimeFields(config: RuntimeConfigPatch): string[] {
     const value = docker[field];
     if (value !== undefined && !WORKER_PROVIDERS.includes(value as WorkerProvider)) invalid.push(`docker.${field}`);
   }
+  if (config.sync !== undefined) {
+    const sync = (config.sync || {}) as Record<string, unknown>;
+    if (sync.role !== undefined && sync.role !== "home" && sync.role !== "satellite") invalid.push("sync.role");
+    for (const [field, shape] of Object.entries(SYNC_FIELD_SHAPES)) {
+      const value = sync[field];
+      if (value !== undefined && (typeof value !== "string" || !shape.test(value))) invalid.push(`sync.${field}`);
+    }
+    for (const field of ["enabled", "remoteIsPrivate"]) {
+      if (sync[field] !== undefined && typeof sync[field] !== "boolean") invalid.push(`sync.${field}`);
+    }
+  }
   return invalid;
 }
 
@@ -155,6 +189,12 @@ export function loadRuntimeConfig(): GraphMemoryRuntimeConfig {
     // the warning is how a tampered file gets noticed.
     for (const field of invalidRuntimeFields(loaded)) {
       const key = field.replace(/^docker\./, "");
+      if (field.startsWith("sync.")) {
+        // A malformed sync section turns sync off rather than guessing at a remote or role.
+        delete loaded.sync;
+        process.stderr.write(`cogni-code: ignoring invalid ${field} in ${configPath}; sync disabled\n`);
+        continue;
+      }
       if (field === "mode") loaded.mode = defaults.mode;
       else if (key === "fallbackProvider") delete loaded.docker.fallbackProvider;
       else (loaded.docker as unknown as Record<string, unknown>)[key] = (defaults.docker as unknown as Record<string, unknown>)[key];
@@ -172,16 +212,23 @@ export function saveRuntimeConfig(next: RuntimeConfigPatch): GraphMemoryRuntimeC
     throw new Error(`Invalid runtime config: ${invalid.join(", ")}`);
   }
   const current = loadRuntimeConfig();
+  const { sync: nextSync, ...nextRest } = next;
+  const mergedSync = nextSync ? { ...(current.sync || {}), ...nextSync } as SyncRuntimeConfig : current.sync;
   const merged: GraphMemoryRuntimeConfig = {
     ...current,
-    ...next,
+    ...nextRest,
     docker: {
       ...current.docker,
       ...(next.docker || {}),
       repoMounts: next.docker?.repoMounts || current.docker.repoMounts,
     },
+    ...(mergedSync ? { sync: mergedSync } : {}),
     updatedAt: new Date().toISOString(),
   };
+  if (mergedSync) {
+    const invalidMerged = invalidRuntimeFields({ sync: mergedSync });
+    if (invalidMerged.length > 0) throw new Error(`Invalid runtime config: ${invalidMerged.join(", ")}`);
+  }
 
   if (!fs.existsSync(CONFIG.paths.graphRoot)) {
     fs.mkdirSync(CONFIG.paths.graphRoot, { recursive: true });

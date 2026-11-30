@@ -43,6 +43,14 @@ function sanitizeSessionId(sessionId: string): string {
   return sessionId.replace(/[^a-zA-Z0-9_\-]/g, "_");
 }
 
+function isGraphRoot(dir: string): boolean {
+  try {
+    return fs.realpathSync(dir) === fs.realpathSync(CONFIG.paths.graphRoot);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Detect project from git remote. Returns { name: "owner/repo" } or { name: "global" }.
  * Cached per cwd for speed (< 50ms after first call).
@@ -70,6 +78,14 @@ export function detectProject(cwd: string): ProjectInfo {
     }
 
     result.gitRoot = gitRoot;
+
+    // The graph repo itself is not a project. With a sync remote it would otherwise
+    // be named after that remote (e.g. "repos/graph-memory") and grow working files.
+    if (isGraphRoot(gitRoot)) {
+      result = { name: "global", gitRoot };
+      projectCache.set(cwd, result);
+      return result;
+    }
 
     try {
       const remoteUrl = execSync("git remote get-url origin", {

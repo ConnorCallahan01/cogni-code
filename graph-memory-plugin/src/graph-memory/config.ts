@@ -74,6 +74,16 @@ function loadLocalConfig(graphRoot: string): GraphMemoryLocalConfig {
   }
 }
 
+/** Current branch of the graph repo, read from .git/HEAD without running git. */
+function detectGraphBranch(graphRoot: string): string {
+  try {
+    const head = fs.readFileSync(path.join(graphRoot, ".git", "HEAD"), "utf-8").trim();
+    const m = head.match(/^ref: refs\/heads\/([A-Za-z0-9._\/-]+)$/);
+    if (m) return m[1];
+  } catch { /* no repo yet */ }
+  return "main";
+}
+
 /**
  * Build the full config object. Called once at startup.
  */
@@ -234,7 +244,8 @@ function createConfig() {
     git: {
       enabled: local.git?.enabled !== false,
       remote: "origin",
-      branch: "main",
+      // The graph's checked-out branch (older installs are on "master"); "main" if unreadable.
+      branch: detectGraphBranch(graphRoot),
       autoPush: local.git?.autoPush || false,
       commitPrefix: "memory:",
     },
