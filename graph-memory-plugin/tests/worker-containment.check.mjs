@@ -13,22 +13,29 @@ const readText = (rel) => fs.readFileSync(path.join(pluginDir, rel), "utf-8");
 
 // Runs bin/docker-start.sh against a stub `docker` that records the arguments
 // of `docker run`, so the container's flags are checked without an engine.
-function dockerStartArgs(graphRoot) {
+function dockerStartRuns(graphRoot, asHostUser = "0") {
   const stubDir = fs.mkdtempSync(path.join(os.tmpdir(), "docker-stub-"));
   const runArgs = path.join(stubDir, "run-args");
+  // Each `docker run` is recorded as one block of lines, blocks separated by "--END--".
   fs.writeFileSync(path.join(stubDir, "docker"), `#!/bin/sh
-if [ "$1" = "run" ]; then shift; printf '%s\\n' "$@" > "${runArgs}"; fi
+if [ "$1" = "run" ]; then shift; printf '%s\\n' "$@" "--END--" >> "${runArgs}"; fi
 exit 0
 `, { mode: 0o755 });
   try {
-    const env = { ...process.env, PATH: `${stubDir}${path.delimiter}${process.env.PATH}`, GRAPH_MEMORY_ROOT: graphRoot, TZ: "UTC" };
+    const env = {
+      ...process.env, PATH: `${stubDir}${path.delimiter}${process.env.PATH}`, GRAPH_MEMORY_ROOT: graphRoot, TZ: "UTC",
+      GRAPH_MEMORY_DOCKER_AS_HOST_USER: asHostUser,
+    };
     const result = spawnSync("bash", [path.join(pluginDir, "bin/docker-start.sh")], { env, encoding: "utf-8" });
     assert.equal(result.status, 0, result.stderr || result.stdout);
-    return fs.readFileSync(runArgs, "utf-8").trim().split("\n");
+    return fs.readFileSync(runArgs, "utf-8").trim().split("--END--\n").map((b) => b.replace(/\n?--END--$/, "").split("\n").filter(Boolean)).filter((b) => b.length);
   } finally {
     fs.rmSync(stubDir, { recursive: true, force: true });
   }
 }
+
+// The daemon container is the last `docker run` (any before it are one-off helpers).
+const dockerStartArgs = (graphRoot, asHostUser) => dockerStartRuns(graphRoot, asHostUser).at(-1);
 
 function dockerGraph(prefix) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -62,6 +69,44 @@ test("the daemon container mounts what steers the host read-only, on a read-only
       assert.ok(mounts.includes(`${graphRoot}/${rel}:/graph-memory/${rel}:ro`), `${rel} is read-only in the container`);
     }
     assert.ok(mounts.includes(`${graphRoot}:/graph-memory`), "the graph itself stays writable");
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+// On a Linux host the bind mount keeps real uids, so a root container left
+// root-owned .jobs/ and .logs/ the host user's hooks couldn't write, and session
+// captures stopped being queued. There the container runs as the host user, with
+// no capabilities, after a one-off helper hands back anything root left behind.
+test("as the host user (Linux): --user uid:gid, no capabilities, writable /tmp, ownership repaired first", { skip: process.platform === "win32" }, () => {
+  const { tmp, graphRoot } = dockerGraph("containment-hostuser-");
+  try {
+    const runs = dockerStartRuns(graphRoot, "1");
+    const args = runs.at(-1);
+    const uid = String(process.getuid()), gid = String(process.getgid());
+    assert.deepEqual(valuesAfter(args, "--user"), [`${uid}:${gid}`]);
+    assert.deepEqual(valuesAfter(args, "--cap-drop"), ["ALL"]);
+    assert.deepEqual(valuesAfter(args, "--cap-add"), [], "a non-root container needs no capabilities");
+    assert.ok(args.includes("--read-only"));
+    assert.deepEqual(valuesAfter(args, "--security-opt"), ["no-new-privileges"]);
+    assert.match(valuesAfter(args, "--tmpfs")[0], /mode=1777/);
+    const repair = runs.find((r) => r.join(" ").includes("chown"));
+    assert.ok(repair, "a repair run hands back root-owned files before the daemon starts");
+    assert.ok(runs.indexOf(repair) < runs.length - 1);
+    assert.ok(repair.includes("--network") && valuesAfter(repair, "--network")[0] === "none");
+    assert.match(repair.join(" "), new RegExp(`find /graph -xdev -uid 0 -exec chown -h ${uid}:${gid}`));
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("as root (Docker Desktop): no --user, the two capabilities, no repair run", () => {
+  const { tmp, graphRoot } = dockerGraph("containment-root-");
+  try {
+    const runs = dockerStartRuns(graphRoot, "0");
+    assert.equal(runs.length, 1, "only the daemon is run");
+    assert.deepEqual(valuesAfter(runs[0], "--user"), []);
+    assert.deepEqual(valuesAfter(runs[0], "--cap-add").sort(), ["DAC_OVERRIDE", "FOWNER"]);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

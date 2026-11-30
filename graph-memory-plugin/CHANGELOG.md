@@ -1,5 +1,11 @@
 # Changelog
 
+## [4.3.1] (2026-11-30) — The Docker daemon on a Linux host leaves files the user can write
+
+### Fixed
+
+- **On a Linux host, the daemon container left root-owned files in the graph, and session captures stopped being queued.** The container ran as root. Docker Desktop (macOS, Windows) maps file ownership back to the host user, but native Docker on Linux keeps real uids, so `.jobs/`, `.logs/` and `.skillforge/` became root-owned and the host user's hooks failed with `EACCES` when they queued a scribe job. On Linux, with a non-root user, the container now runs as the host user (`--user uid:gid`) with no capabilities and a `/tmp` that user can write. Before it starts, a one-off helper hands back anything an earlier root container or credential import left root-owned: files under the graph owned by uid 0, and the auth volume. The opencode and pi credential imports write as the host user too. Docker Desktop is unchanged: root with only `DAC_OVERRIDE` and `FOWNER`. `GRAPH_MEMORY_DOCKER_AS_HOST_USER=1|0` forces either mode. Restart the daemon (`bin/docker-start.sh`) to apply; no image rebuild is needed.
+
 ## [4.3.0] (2026-11-30) — One memory on several machines
 
 ### Added

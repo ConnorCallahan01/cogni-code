@@ -3,6 +3,8 @@ set -euo pipefail
 
 DIR="$(cd "$(dirname "$0")/.." && pwd)"
 eval "$("$DIR/bin/runtime-env.sh")"
+source "$DIR/bin/docker-host-user.sh"
+docker_host_user_repair
 
 HOST_CONFIG="$HOME/.config/opencode"
 HOST_DATA="$HOME/.local/share/opencode"
@@ -13,7 +15,7 @@ IMPORTED=false
 # separately pulled one.
 if [ -d "$HOST_DATA" ] && [ -f "$HOST_DATA/auth.json" ]; then
   echo "Importing opencode auth from: $HOST_DATA/auth.json"
-  docker run --rm --network none --entrypoint sh \
+  docker run --rm --network none ${DOCKER_AS_HOST_USER[@]+"${DOCKER_AS_HOST_USER[@]}"} --entrypoint sh \
     -v "$GRAPH_MEMORY_DOCKER_AUTH_VOLUME:$GRAPH_MEMORY_CONTAINER_AUTH_PATH" \
     -v "$HOST_DATA/auth.json:/host-auth.json:ro" \
     "$GRAPH_MEMORY_DOCKER_IMAGE" -c "mkdir -p '$GRAPH_MEMORY_CONTAINER_AUTH_PATH/.local/share/opencode' && cp /host-auth.json '$GRAPH_MEMORY_CONTAINER_AUTH_PATH/.local/share/opencode/auth.json' && chmod 600 '$GRAPH_MEMORY_CONTAINER_AUTH_PATH/.local/share/opencode/auth.json'"
