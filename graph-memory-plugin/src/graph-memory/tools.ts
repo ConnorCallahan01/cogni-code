@@ -18,6 +18,7 @@ import { updateManifest } from "./manifest.js";
 import { clearConsolidationPending } from "./dirty-state.js";
 import { readActiveProject } from "./project.js";
 import { countJobs, enqueueJob, hasActiveJob, listJobs } from "./pipeline/job-queue.js";
+import { getSyncRole, getSyncStatus, queueRememberForHome } from "./sync.js";
 import { getJobProject } from "./pipeline/job-queue.js";
 import type { GraphMemoryJob } from "./pipeline/job-schema.js";
 import { getRuntimeStatus } from "./runtime.js";
@@ -64,6 +65,17 @@ export async function handleGraphMemory(args: {
 }): Promise<{ content: Array<{ type: "text"; text: string }>; isError?: boolean }> {
   const { action } = args;
 
+  // A sync satellite never writes the shared graph: writes go to the home machine.
+  if (getSyncRole() === "satellite") {
+    if (action === "remember") return queueRememberOnSatellite(args);
+    if (action === "revert" || action === "consolidate" || action === "compress" || action === "resurface") {
+      return {
+        content: [{ type: "text", text: `"${action}" runs only on the sync home machine; this machine is a satellite (memory here is a synced read copy). Run it on the home.` }],
+        isError: true,
+      };
+    }
+  }
+
   switch (action) {
     case "read_node":
       return readNode(args.path, args.sessionId);
@@ -100,6 +112,29 @@ export async function handleGraphMemory(args: {
 }
 
 // --- remember action ---
+
+/** Home side of sync: apply a `remember` that a satellite queued. */
+export async function applyRememberRequest(args: Record<string, unknown>): Promise<{ content: Array<{ type: "text"; text: string }>; isError?: boolean }> {
+  return rememberNode(args as Parameters<typeof rememberNode>[0]);
+}
+
+function queueRememberOnSatellite(args: Parameters<typeof rememberNode>[0]): { content: Array<{ type: "text"; text: string }>; isError?: boolean } {
+  if (!args.path || !args.gist) return rememberNode(args); // same validation message as the home
+  if (!safePath(CONFIG.paths.nodes, args.path, ".md")) {
+    return { content: [{ type: "text", text: `Invalid path: ${args.path}` }], isError: true };
+  }
+  try {
+    const { id, machineId } = queueRememberForHome(args as Record<string, unknown>);
+    return {
+      content: [{
+        type: "text",
+        text: `Queued "${args.path}" for the home machine (sync satellite ${machineId}, item ${id}). It becomes part of memory after the next sync on both machines; until then recall here won't show it.`,
+      }],
+    };
+  } catch (e: any) {
+    return { content: [{ type: "text", text: `Could not queue remember for the home: ${e.message}` }], isError: true };
+  }
+}
 
 function rememberNode(args: {
   path?: string;
@@ -1050,6 +1085,9 @@ function getStatus() {
     };
   });
 
+  const syncStatus = getSyncStatus();
+  warnings.push(...syncStatus.warnings);
+
   const status: Record<string, any> = {
     initialized,
     firstRun: !initialized,
@@ -1066,6 +1104,7 @@ function getStatus() {
     consolidationPending,
     workers,
     runtime,
+    sync: syncStatus.summary,
     warnings,
     graphIndex: getGraphIndexStatus(),
   };

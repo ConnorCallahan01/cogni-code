@@ -87,6 +87,7 @@ export const GRAPH_GITIGNORE_ENTRIES = [
   "/.consolidation.lock",
   "/.scribe-pending",
   "/.dreamer-pending",
+  "/.sync/",
 ];
 
 const GITIGNORE_HEADER = "# Runtime state, not knowledge (maintained by graph-memory)";

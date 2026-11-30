@@ -37,6 +37,7 @@ Usage:
   cogni-code hook <event>                                 Run a hook handler (stdin passthrough)
   cogni-code mcp                                          Start the MCP server (stdio transport)
   cogni-code status                                       Show graph memory health
+  cogni-code sync <init|run|status|install-agent|...>     Share one graph across machines (--help)
   cogni-code --version                                    Print version
 
 Flags:
@@ -113,6 +114,12 @@ async function main(): Promise<void> {
   if (command === "configure-runtime") {
     const { runConfigureRuntime } = await import("./configure-runtime.js");
     runConfigureRuntime(args.slice(1));
+    return;
+  }
+
+  if (command === "sync") {
+    const { runSync } = await import("./sync-cli.js");
+    await runSync(args.slice(1));
     return;
   }
 

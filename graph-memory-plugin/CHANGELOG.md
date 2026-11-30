@@ -1,5 +1,20 @@
 # Changelog
 
+## [4.3.0] (2026-11-30) — One memory on several machines
+
+### Added
+
+- **`cogni-code sync`: share one graph between machines over git.** One machine is the home: it runs the pipeline and is the only machine that commits to the graph's branch. Satellites read a synced copy. Their session captures and `remember` requests travel to the home on a temporary `inbox/<machine>` branch. The home turns captures into queued scribe jobs, applies and commits `remember` immediately, deletes the inbox branch with a lease (so nothing a satellite added in the meantime is lost), and pushes. Each home run also commits the context sessions are injected with (handoffs, MAP, indexes, the mental model, new nodes), so satellites don't wait for the next pipeline commit. Commands: `sync init`, `run`, `status`, `install-agent`, `uninstall-agent`, `disable`. See "Using one memory on several machines" in the README.
+- **Sync never fights the pipeline.** Its commits are built in a private index and land through a compare-and-swap branch update, so they never take the repository's index lock and never overwrite a worker's commit. The home never rebases, merges or force-pushes; if the remote branch has commits it lacks, it stops and says so.
+- **Memory is never pushed to a public repository.** Public GitHub, GitLab and Bitbucket remotes are refused with no override; other remotes must be declared private with `--remote-is-private`.
+- **Satellites rescue sessions that never ended cleanly.** A conversation buffer idle for two hours is rotated into a capture with its real session id and project, and the buffer is deleted only once its capture and job exist.
+- `graph_memory status` reports sync state and warns when sync is failing or stale.
+
+### Fixed
+
+- **Auto-push always pushed `main`.** The branch was hardcoded, so a graph on `master` (git's default on many installs) failed every push, visible only in the activity log. Git now uses the graph's own branch.
+- **The graph repository was detected as a project.** With a remote configured, sessions started inside the graph directory were filed under a project named after the remote and grew working files. The graph root is now always the global context.
+
 ## [4.2.6] (2026-10-23) — Dependencies with security fixes, in the package and the daemon image
 
 ### Security

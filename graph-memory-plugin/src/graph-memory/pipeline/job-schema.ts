@@ -110,6 +110,8 @@ export interface GraphMemoryJob<TPayload = GraphMemoryJobPayload> {
   notBefore?: string;
   /** Times this job was deferred because its worker could not run (transient). */
   deferrals?: number;
+  /** Why a job finished without running here (e.g. a sync satellite shipped it to the home). */
+  note?: string;
 }
 
 export interface CreateJobOptions<TPayload = GraphMemoryJobPayload> {

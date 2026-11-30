@@ -288,6 +288,23 @@ export function claimNextJob(skipTypes?: Set<string>): GraphMemoryJob | null {
   return runningJob;
 }
 
+/**
+ * Finish a job that never runs on this machine (a sync satellite ships its
+ * captures to the home, where the pipeline runs). Moves queued -> done with a note.
+ */
+export function completeQueuedJob(job: GraphMemoryJob, note: string): GraphMemoryJob {
+  const completed: GraphMemoryJob = {
+    ...job,
+    state: "done",
+    completedAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    note,
+  };
+  removeJob(job, "queued");
+  writeJob(completed, "done");
+  return completed;
+}
+
 export function updateRunningJob(job: GraphMemoryJob): void {
   const filePath = jobFilePath(job, "running");
   if (!fs.existsSync(filePath)) return;
