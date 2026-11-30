@@ -3,6 +3,8 @@ set -euo pipefail
 
 DIR="$(cd "$(dirname "$0")/.." && pwd)"
 eval "$("$DIR/bin/runtime-env.sh")"
+source "$DIR/bin/docker-host-user.sh"
+docker_host_user_repair
 
 HOST_PI_DIR="$HOME/.pi"
 CONTAINER_PI_DIR="$GRAPH_MEMORY_CONTAINER_AUTH_PATH/.pi"
@@ -22,7 +24,7 @@ fi
 # Copy what pi needs to authenticate and pick a model, not the whole ~/.pi:
 # its sessions are host transcripts, and workers can read their auth volume.
 # The copy runs in the daemon image itself rather than a separately pulled one.
-docker run --rm --network none --entrypoint sh \
+docker run --rm --network none ${DOCKER_AS_HOST_USER[@]+"${DOCKER_AS_HOST_USER[@]}"} --entrypoint sh \
   -v "$GRAPH_MEMORY_DOCKER_AUTH_VOLUME:$GRAPH_MEMORY_CONTAINER_AUTH_PATH" \
   -v "$HOST_PI_DIR/agent:/host-pi-agent:ro" \
   "$GRAPH_MEMORY_DOCKER_IMAGE" -c "mkdir -p '$CONTAINER_PI_DIR/agent' && for f in auth.json settings.json models.json; do if [ -f /host-pi-agent/\$f ]; then cp /host-pi-agent/\$f '$CONTAINER_PI_DIR/agent/'\$f; fi; done && chmod 600 '$CONTAINER_PI_DIR/agent/auth.json'"
