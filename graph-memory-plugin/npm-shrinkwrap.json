@@ -66,9 +66,9 @@
       "license": "MIT"
     },
     "node_modules/@modelcontextprotocol/sdk": {
-      "version": "1.32.1",
-      "resolved": "https://registry.npmjs.org/@modelcontextprotocol/sdk/-/sdk-1.32.1.tgz",
-      "integrity": "sha512-2DdE+SJDtzLEEWzY1ZjY7Q+VcPhcV1KisD3zI4u0XZyktsjHum1mwbMI+JaulUBi2OZk+KJAi2uPXzxichPkdw==",
+      "version": "1.32.2",
+      "resolved": "https://registry.npmjs.org/@modelcontextprotocol/sdk/-/sdk-1.32.2.tgz",
+      "integrity": "sha512-SWsVtH/0vULSQStoZ6xxH2K09Li8fXYTMC64ZeogCdpZ3XSi1eCPOByV1OpuJxuI3OcmHhosDWYyii07tpPsLw==",
       "license": "MIT",
       "dependencies": {
         "@hono/node-server": "^1.19.9 || ^2.0.5",
@@ -112,9 +112,9 @@
       "license": "MIT"
     },
     "node_modules/@simple-git/argv-parser": {
-      "version": "2.0.1",
-      "resolved": "https://registry.npmjs.org/@simple-git/argv-parser/-/argv-parser-2.0.1.tgz",
-      "integrity": "sha512-M++IaVWrN+vYalilOHfwvT2IL3wYZtVEBQpmX6DLSOJLtxbZ+SUeIDE3IiPogzhPACLajwtxfa5rp+ZX1FczzQ==",
+      "version": "3.1.2",
+      "resolved": "https://registry.npmjs.org/@simple-git/argv-parser/-/argv-parser-3.1.2.tgz",
+      "integrity": "sha512-rXx4oVdBE5nra0n9A50zMc0K0jVMY8Tc2H8cULUgEuRXoNoE87YalUNW7Z/38Db8iBK57IGnqyIwm6ZzXqICWg==",
       "license": "MIT",
       "dependencies": {
         "@simple-git/args-pathspec": "^1.0.4"
@@ -751,9 +751,9 @@
       }
     },
     "node_modules/js-yaml": {
-      "version": "4.3.2",
-      "resolved": "https://registry.npmjs.org/js-yaml/-/js-yaml-4.3.2.tgz",
-      "integrity": "sha512-SFNOvSJ+Dgf/9An904Yx+CgSlIPCkIpao4qo51lpee25TIRejdH3rhR4EZMGoNx3/TP3O+wzWuiTFl4sqbltzA==",
+      "version": "4.3.3",
+      "resolved": "https://registry.npmjs.org/js-yaml/-/js-yaml-4.3.3.tgz",
+      "integrity": "sha512-Ba8qCsNXxvfnGJyExbqwstn5IFwq8XC2HkzWmJasttDy0B+wDPhZ6CfwcSpSUcgjChic8VBPQG0yumFhofT0rQ==",
       "funding": [
         {
           "type": "github",
@@ -1166,15 +1166,15 @@
       }
     },
     "node_modules/simple-git": {
-      "version": "4.0.2",
-      "resolved": "https://registry.npmjs.org/simple-git/-/simple-git-4.0.2.tgz",
-      "integrity": "sha512-l0sIsv9VrPwovKELFDBOj/lhmIcbMvxBk2B+hRhsMM4/VL3gKtuZvYnBNixVo+N/0HnqQx2cBdLvxnAbygHpqA==",
+      "version": "4.2.2",
+      "resolved": "https://registry.npmjs.org/simple-git/-/simple-git-4.2.2.tgz",
+      "integrity": "sha512-oivo6HdK51mV+mZD+ZiL9rWUkBMpHFg2sMdtlpYN5tFNBp8eQJVo0xQ2rZu5G7b89UuLBK1u7S0XkefMIPsG1A==",
       "license": "MIT",
       "dependencies": {
         "@kwsites/file-exists": "^1.1.1",
         "@kwsites/promise-deferred": "^1.1.1",
         "@simple-git/args-pathspec": "1.0.4",
-        "@simple-git/argv-parser": "2.0.1",
+        "@simple-git/argv-parser": "3.1.2",
         "debug": "^4.4.0"
       },
       "funding": {
