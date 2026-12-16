@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.3.2] (2026-12-16) — Security updates for the plugin and Docker workers
+
+### Security
+
+- Updated cross-spawn, Hono and its Node adapter in the plugin. The Docker image now includes Claude Code 2.1.251 and Pi 1.9.0 with patched worker dependencies.
+- Update the package on each machine. On the pipeline host, rebuild the image with `bin/docker-build.sh` and recreate the idle daemon with `bin/docker-start.sh` to apply the worker updates.
+
 ## [4.3.1] (2026-11-30) — The Docker daemon on a Linux host leaves files the user can write
 
 ### Fixed
