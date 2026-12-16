@@ -3,11 +3,13 @@
   "private": true,
   "description": "Worker harness CLIs baked into the daemon image. Installed with `npm ci` from the lockfile so transitive dependencies are pinned too; bump deliberately and re-verify.",
   "dependencies": {
-    "@anthropic-ai/claude-code": "2.1.197",
-    "@earendil-works/pi-coding-agent": "1.0.4",
+    "@anthropic-ai/claude-code": "2.1.251",
+    "@earendil-works/pi-coding-agent": "1.9.0",
     "@openai/codex": "0.160.1"
   },
   "overrides": {
-    "undici": "8.12.3"
+    "undici": "8.12.3",
+    "minimatch": "11.0.13",
+    "semver": "7.8.6"
   }
 }
