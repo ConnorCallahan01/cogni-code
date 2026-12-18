@@ -17,12 +17,12 @@
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "latest",
     "@anthropic-ai/sdk": "^0.78.0",
-    "@modelcontextprotocol/sdk": "^1.29.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "chokidar": "^4.0.0",
-    "dotenv": "^18.0.8",
+    "dotenv": "^18.0.10",
     "express": "^4.21.0",
-    "js-yaml": "^4.2.0",
-    "simple-git": "^4.0.2",
+    "js-yaml": "^4.3.3",
+    "simple-git": "^4.3.0",
     "ws": "^8.23.0",
     "zod": "^4.6.7"
   },
@@ -30,8 +30,8 @@
     "@types/express": "^5.0.0",
     "@types/js-yaml": "^4.0.9",
     "@types/ws": "^8.18.2",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "^5.6.0",
-    "vitest": "^5.0.5"
+    "vitest": "^5.1.2"
   }
 }
